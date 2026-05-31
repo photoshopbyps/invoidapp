@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบสร้างใบเสนอราคา / ใบแจ้งหนี้</title>
+    <!-- Tailwind CSS สำหรับจัดตกแต่ง -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- html2pdf.js สำหรับแปลงเป็น PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        /* ซ่อนปุ่มต่างๆ เวลาพิมพ์หรือดาวน์โหลดเป็น PDF */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen py-10 px-4">
+
+    <div class="max-w-4xl mx-auto bg-white p-8 rounded-lg shadow-xl relative" id="invoice-container">
+        
+        <!-- แถบเครื่องมือ (จะไม่แสดงใน PDF) -->
+        <div class="no-print absolute top-4 right-4 flex gap-2">
+            <button onclick="window.print()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded shadow cursor-pointer text-sm">พิมพ์เอกสาร</button>
+            <button onclick="downloadPDF()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded shadow cursor-pointer text-sm font-semibold">ดาวน์โหลด PDF</button>
+        </div>
+
+        <!-- ส่วนหัว: โลโก้ และ ประเภทเอกสาร -->
+        <div class="grid grid-cols-2 gap-4 border-b pb-6 mb-6">
+            <div>
+                <!-- อัปโหลดโลโก้ -->
+                <div class="mb-2 no-print">
+                    <label class="block text-xs text-gray-500 mb-1">อัปโหลดโลโก้ (มุมซ้ายบน)</label>
+                    <input type="file" accept="image/*" onchange="previewLogo(event)" class="text-xs">
+                </div>
+                <div class="w-32 h-32 flex items-center justify-start">
+                    <img id="logo-preview" src="https://via.placeholder.com/150?text=Your+Logo" alt="Logo" class="max-w-full max-h-full object-contain">
+                </div>
+                
+                <!-- ข้อมูลบริษัทผู้ออกเอกสาร -->
+                <div class="mt-4">
+                    <input type="text" value="บริษัท ของคุณ จำกัด (สำนักงานใหญ่)" class="w-full text-lg font-bold border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1">
+                    <textarea class="w-full text-sm text-gray-600 border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 resize-none" rows="2">123 ถนนสุขุมวิท แขวงคลองเตย เขตคลองเตย กรุงเทพฯ 10110&#10;เลขประจำตัวผู้เสียภาษี: 0123456789012</textarea>
+                </div>
+            </div>
+
+            <div class="text-right flex flex-col justify-between items-end">
+                <!-- ตัวเลือกประเภทเอกสาร -->
+                <div class="w-full max-w-xs">
+                    <select id="doc-type" class="w-full text-2xl font-bold text-right border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 bg-transparent cursor-pointer appearance-none">
+                        <option value="ใบเสนอราคา / QUOTATION">ใบเสนอราคา / QUOTATION</option>
+                        <option value="ใบแจ้งหนี้ / INVOICE">ใบแจ้งหนี้ / INVOICE</option>
+                    </select>
+                </div>
+
+                <!-- ข้อมูลเลขที่และวันที่ -->
+                <div class="w-full max-w-xs space-y-1 text-sm mt-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-500">เลขที่เอกสาร:</span>
+                        <input type="text" value="QT2026001" class="text-right border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 w-40">
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-500">วันที่:</span>
+                        <input type="date" id="doc-date" class="text-right border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 w-40">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ข้อมูลลูกค้า และ ชื่องาน -->
+        <div class="grid grid-cols-2 gap-6 mb-6 text-sm">
+            <div>
+                <h3 class="font-semibold text-gray-700 mb-2 border-b pb-1">ข้อมูลลูกค้า</h3>
+                <input type="text" placeholder="ชื่อลูกค้า / ชื่อบริษัทลูกค้า" class="w-full font-medium border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 mb-1">
+                <textarea placeholder="ที่อยู่ลูกค้า..." class="w-full text-gray-600 border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 resize-none" rows="2"></textarea>
+                <input type="text" placeholder="เลขประจำตัวผู้เสียภาษีลูกค้า (ถ้ามี)" class="w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 text-xs text-gray-500">
+            </div>
+            <div>
+                <h3 class="font-semibold text-gray-700 mb-2 border-b pb-1">รายละเอียดงาน & การติดต่อ</h3>
+                <div class="space-y-1">
+                    <div class="flex items-center">
+                        <span class="w-20 text-gray-500">ชื่องาน:</span>
+                        <input type="text" placeholder="โปรเจกต์พัฒนาเว็บไซต์" class="flex-1 border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1">
+                    </div>
+                    <div class="flex items-center">
+                        <span class="w-20 text-gray-500">อีเมลติดต่อ:</span>
+                        <input type="email" placeholder="contact@client.com" class="flex-1 border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1">
+                    </div>
+                    <div class="flex items-center">
+                        <span class="w-20 text-gray-500">ผู้ติดต่อ:</span>
+                        <input type="text" placeholder="คุณสมชาย (081-234-5678)" class="flex-1 border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ตารางรายการสินค้า/บริการ -->
+        <table class="w-full mb-6 border-collapse text-sm">
+            <thead>
+                <tr class="bg-gray-800 text-white text-left">
+                    <th class="p-2 w-12 text-center rounded-l">ลำดับ</th>
+                    <th class="p-2">รายละเอียด</th>
+                    <th class="p-2 w-20 text-center">จำนวน</th>
+                    <th class="p-2 w-32 text-right">ราคาต่อหน่วย</th>
+                    <th class="p-2 w-32 text-right rounded-r">ยอดรวม</th>
+                    <th class="p-2 w-10 text-center no-print"></th>
+                </tr>
+            </thead>
+            <tbody id="item-table-body">
+                <!-- รายการแรกเริ่มต้น -->
+                <tr class="border-b border-gray-200">
+                    <td class="p-2 text-center row-num">1</td>
+                    <td class="p-2">
+                        <input type="text" value="บริการออกแบบและพัฒนาเว็บไซต์" class="w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1">
+                    </td>
+                    <td class="p-2">
+                        <input type="number" value="1" min="1" oninput="calculateRow(this)" class="w-full text-center border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 item-qty">
+                    </td>
+                    <td class="p-2">
+                        <input type="number" value="15000" min="0" oninput="calculateRow(this)" class="w-full text-right border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 item-price">
+                    </td>
+                    <td class="p-2 text-right font-medium item-total">15,000.00</td>
+                    <td class="p-2 text-center no-print">
+                        <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 cursor-pointer font-bold">&times;</button>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- ปุ่มเพิ่มรายการ (จะไม่แสดงใน PDF) -->
+        <div class="mb-6 no-print">
+            <button onclick="addRow()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded shadow cursor-pointer text-xs font-semibold">+ เพิ่มรายการ</button>
+        </div>
+
+        <!-- ส่วนสรุปราคาด้านล่าง -->
+        <div class="grid grid-cols-2 gap-4 text-sm pt-4 border-t">
+            <div>
+                <!-- หมายเหตุ / เงื่อนไขการชำระเงิน -->
+                <textarea placeholder="หมายเหตุ / เงื่อนไขการชำระเงิน (เช่น โอนเงินเข้าบัญชีธนาคาร...)" class="w-full text-xs text-gray-500 border border-dashed border-gray-300 rounded p-2 resize-none" rows="4"></textarea>
+            </div>
+            <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-500">รวมเป็นเงิน (Subtotal):</span>
+                    <span id="subtotal" class="font-semibold text-right">15,000.00</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-1">
+                        <span class="text-gray-500">ภาษีมูลค่าเพิ่ม (VAT)</span>
+                        <input type="number" id="vat-percent" value="7" oninput="calculateTotal()" class="w-10 text-center border rounded p-0.5 text-xs">
+                        <span class="text-gray-500">%:</span>
+                    </div>
+                    <span id="vat-amount" class="text-right">1,050.00</span>
+                </div>
+                <div class="flex justify-between items-center border-t pt-1">
+                    <span class="font-semibold text-gray-700">จำนวนเงินรวมทั้งสิ้น:</span>
+                    <span id="grand-total" class="font-bold text-right text-base text-blue-600">16,050.00</span>
+                </div>
+                <div class="flex justify-between items-center text-red-600 bg-red-50 p-1.5 rounded">
+                    <div class="flex items-center gap-1">
+                        <span>หักภาษี ณ ที่จ่าย</span>
+                        <input type="number" id="wht-percent" value="3" oninput="calculateTotal()" class="w-10 text-center border border-red-300 rounded p-0.5 text-xs bg-white">
+                        <span>%:</span>
+                    </div>
+                    <span id="wht-amount" class="font-semibold text-right">-450.00</span>
+                </div>
+                <div class="flex justify-between items-center border-t-2 border-double pt-1">
+                    <span class="font-bold text-gray-800">ยอดที่ต้องชำระสุทธิ:</span>
+                    <span id="net-payable" class="font-extrabold text-right text-lg text-green-600">15,600.00</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ส่วนลงชื่อผู้ออกเอกสาร -->
+        <div class="mt-16 grid grid-cols-2 gap-8 text-center text-sm">
+            <div class="flex flex-col items-center justify-end h-24">
+                <div class="w-48 border-b border-gray-400 mb-2"></div>
+                <p class="text-gray-500 text-xs">ผู้รับสินค้า / บริการ</p>
+                <p class="text-gray-400 text-xs mt-1">วันที่ ____/____/____</p>
+            </div>
+            <div class="flex flex-col items-center justify-end h-24">
+                <div class="w-48 border-b border-gray-400 mb-2"></div>
+                <p class="text-gray-700 font-medium">ผู้ออกเอกสาร / ผู้มีอำนาจลงนาม</p>
+                <p class="text-gray-400 text-xs mt-1">วันที่ ____/____/____</p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript สำหรับผูกสูตรคำนวณและฟังก์ชันต่างๆ -->
+    <script>
+        // ตั้งค่าวันที่ปัจจุบันให้เป็น Default
+        document.getElementById('doc-date').valueAsDate = new Date();
+
+        // ฟังก์ชันพรีวิวโลโก้เมื่ออัปโหลด
+        function previewLogo(event) {
+            const reader = new FileReader();
+            reader.onload = function(){
+                const output = document.getElementById('logo-preview');
+                output.src = reader.result;
+            };
+            reader.readAsDataURL(event.target.files[0]);
+        }
+
+        // ฟังก์ชันเพิ่มแถวในตาราง
+        function addRow() {
+            const tableBody = document.getElementById('item-table-body');
+            const rowCount = tableBody.rows.length + 1;
+            const newRow = document.createElement('tr');
+            newRow.className = "border-b border-gray-200";
+            newRow.innerHTML = `
+                <td class="p-2 text-center row-num">${rowCount}</td>
+                <td class="p-2">
+                    <input type="text" placeholder="รายละเอียดรายการสินค้าหรือบริการ..." class="w-full border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1">
+                </td>
+                <td class="p-2">
+                    <input type="number" value="1" min="1" oninput="calculateRow(this)" class="w-full text-center border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 item-qty">
+                </td>
+                <td class="p-2">
+                    <input type="number" value="0" min="0" oninput="calculateRow(this)" class="w-full text-right border-b border-transparent hover:border-gray-300 focus:border-blue-500 outline-none p-1 item-price">
+                </td>
+                <td class="p-2 text-right font-medium item-total">0.00</td>
+                <td class="p-2 text-center no-print">
+                    <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 cursor-pointer font-bold">&times;</button>
+                </td>
+            `;
+            tableBody.appendChild(newRow);
+            updateRowNumbers();
+            calculateTotal();
+        }
+
+        // ฟังก์ชันลบแถว
+        function deleteRow(button) {
+            const row = button.closest('tr');
+            row.remove();
+            updateRowNumbers();
+            calculateTotal();
+        }
+
+        // อัปเดตเลขลำดับข้อ (1, 2, 3...) ใหม่เมื่อมีการเพิ่มหรือลบแถว
+        function updateRowNumbers() {
+            const rows = document.querySelectorAll('#item-table-body tr');
+            rows.forEach((row, index) => {
+                row.querySelector('.row-num').innerText = index + 1;
+            });
+        }
+
+        // คำนวณราคารวมของแต่ละแถว (จำนวน x ราคาต่อหน่วย)
+        function calculateRow(input) {
+            const row = input.closest('tr');
+            const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+            const price = parseFloat(row.querySelector('.item-price').value) || 0;
+            const total = qty * price;
+            row.querySelector('.item-total').innerText = total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            calculateTotal();
+        }
+
+        // คำนวณสรุปยอดทั้งหมดด้านล่าง (Subtotal, VAT, หัก ณ ที่จ่าย, สุทธิ)
+        function calculateTotal() {
+            let subtotal = 0;
+            const rows = document.querySelectorAll('#item-table-body tr');
+            
+            rows.forEach(row => {
+                const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+                const price = parseFloat(row.querySelector('.item-price').value) || 0;
+                subtotal += qty * price;
+            });
+
+            const vatPercent = parseFloat(document.getElementById('vat-percent').value) || 0;
+            const whtPercent = parseFloat(document.getElementById('wht-percent').value) || 0;
+
+            const vatAmount = subtotal * (vatPercent / 100);
+            const grandTotal = subtotal + vatAmount;
+            // ภาษีหัก ณ ที่จ่าย มักจะคิดจากยอดก่อน VAT (Subtotal)
+            const whtAmount = subtotal * (whtPercent / 100); 
+            const netPayable = grandTotal - whtAmount;
+
+            // แสดงผลลัพธ์พร้อมจัดฟอร์แมตตัวเลข (มีคอมมาคั่น)
+            document.getElementById('subtotal').innerText = subtotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('vat-amount').innerText = vatAmount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('grand-total').innerText = grandTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('wht-amount').innerText = `-${whtAmount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            document.getElementById('net-payable').innerText = netPayable.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // ฟังก์ชันดาวน์โหลดเป็น PDF (ใช้ปุ่มกดแยกได้สวยงาม)
+        function downloadPDF() {
+            const element = document.getElementById('invoice-container');
+            const docType = document.getElementById('doc-type').value.split(' / ')[0]; // เอาแค่คำไทย เช่น "ใบเสนอราคา"
+            
+            const opt = {
+                margin:       0.2,
+                filename:     `${docType}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+            };
+            
+            // ประมวลผลดาวน์โหลด
+            html2pdf().set(opt).from(element).save();
+        }
+    </script>
+</body>
+</html>
